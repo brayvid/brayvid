@@ -124,6 +124,44 @@ def download_pdf():
     except FileNotFoundError:
         return "Error: The PDF file was not found. The build process may have failed.", 500
 
+@app.route('/log-print', methods=['POST'])
+def log_print():
+    """Logs browser print events (Ctrl+P / Cmd+P) to Discord."""
+    if DISCORD_WEBHOOK_URL:
+        try:
+            client_ip = request.headers.get('X-Forwarded-For', request.remote_addr).split(',')[0].strip()
+            user_agent = request.headers.get('User-Agent', 'Unknown Device')
+            referrer = request.referrer or 'Direct / None'
+
+            location = 'Local / Private Network'
+            if not client_ip.startswith(('127.', '192.168.', '10.', '::1')):
+                try:
+                    geo = requests.get(f'http://ip-api.com/json/{client_ip}', timeout=1.5).json()
+                    if geo.get('status') == 'success':
+                        location = f"{geo.get('city')}, {geo.get('region')}, {geo.get('country')}"
+                except Exception:
+                    location = 'Lookup Failed'
+
+            payload = {
+                'embeds': [{
+                    'title': 'CV Printed via Browser!',
+                    'color': 3447003,  # Blue color
+                    'fields': [
+                        {'name': 'Action', 'value': 'Browser Print Dialog Opened', 'inline': True},
+                        {'name': 'IP Address', 'value': client_ip, 'inline': True},
+                        {'name': 'Location', 'value': location, 'inline': True},
+                        {'name': 'Referrer', 'value': referrer, 'inline': True},
+                        {'name': 'Device / Browser', 'value': user_agent[:100] + '...' if len(user_agent) > 100 else user_agent, 'inline': False}
+                    ],
+                    'footer': {'text': datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC') + ' | Railway'}
+                }]
+            }
+            requests.post(DISCORD_WEBHOOK_URL, json=payload, timeout=2)
+        except Exception as e:
+            app.logger.error(f'Discord print notification failed: {e}')
+
+    return {"status": "ok"}, 200
+
 @app.route('/health')
 def health_check():
     return {"status": "ok"}, 200

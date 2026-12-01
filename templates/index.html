@@ -526,6 +526,22 @@
                 }
             }
         });
+
+        // Detect when a user presses Ctrl+P, Cmd+P, or chooses Print
+        window.addEventListener('beforeprint', function () {
+            if (typeof gtag === 'function') {
+                gtag('event', 'print_cv', {
+                    'event_category': 'Engagement',
+                    'method': 'Browser Print (Ctrl+P)',
+                    'file_name': 'blake-rayvid-cv.pdf'
+                });
+            }
+
+            // Optional: Also ping Discord webhook
+            if (navigator.sendBeacon) {
+                navigator.sendBeacon('/log-print');
+            }
+        });
     </script>
 </body>
 </html>
