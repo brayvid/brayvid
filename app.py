@@ -17,6 +17,28 @@ load_dotenv()
 app = Flask(__name__)
 
 DISCORD_WEBHOOK_URL = os.environ.get('DISCORD_WEBHOOK_URL')
+RECAPTCHA_SITE_KEY = os.environ.get('RECAPTCHA_SITE_KEY')
+RECAPTCHA_SECRET_KEY = os.environ.get('RECAPTCHA_SECRET_KEY')
+
+
+def verify_recaptcha(token, remote_ip):
+    """Verifies the checkbox token with Google."""
+    if not RECAPTCHA_SECRET_KEY:
+        return True  # Fallback if testing locally without secret key
+
+    verify_url = 'https://www.google.com/recaptcha/api/siteverify'
+    data = {
+        'secret': RECAPTCHA_SECRET_KEY,
+        'response': token,
+        'remoteip': remote_ip,
+    }
+    try:
+        res = requests.post(verify_url, data=data, timeout=3)
+        return res.json().get('success', False)
+    except Exception as e:
+        app.logger.error(f'reCAPTCHA check failed: {e}')
+        return False
+
 
 # Handle 404 errors by redirecting to the homepage
 @app.errorhandler(404)
@@ -44,19 +66,25 @@ def llms_txt():
 
 @app.route('/')
 def resume():
-    """Renders the HTML resume page."""
-    return render_template('index.html')
+    """Renders the HTML resume page with the public site key."""
+    return render_template('index.html', recaptcha_site_key=RECAPTCHA_SITE_KEY)
 
-@app.route('/download-pdf')
+@app.route('/download-pdf', methods=['POST'])
 def download_pdf():
-    """Serves the pre-generated PDF file from the Docker image."""
+    """Validates the CAPTCHA before serving the PDF file."""
+    client_ip = request.headers.get('X-Forwarded-For', request.remote_addr).split(',')[0].strip()
+    captcha_token = request.form.get('g-recaptcha-response')
+
+    # 1. Reject if CAPTCHA was not checked or failed verification
+    if not captcha_token or not verify_recaptcha(captcha_token, client_ip):
+        return "reCAPTCHA verification failed. Please go back and try again.", 400
+
+    # 2. Discord notification
     if DISCORD_WEBHOOK_URL:
         try:
-            client_ip = request.headers.get('X-Forwarded-For', request.remote_addr).split(',')[0].strip()
             user_agent = request.headers.get('User-Agent', 'Unknown Device')
             referrer = request.referrer or 'Direct / None'
 
-            # Look up approximate location from IP
             location = 'Local / Private Network'
             if not client_ip.startswith(('127.', '192.168.', '10.', '::1')):
                 try:
@@ -84,6 +112,7 @@ def download_pdf():
         except Exception as e:
             app.logger.error(f'Discord notification failed: {e}')
 
+    # 3. Serve the PDF
     try:
         return send_from_directory(
             directory=app.root_path,
@@ -97,10 +126,7 @@ def download_pdf():
 
 @app.route('/health')
 def health_check():
-    """A simple healthcheck endpoint."""
     return {"status": "ok"}, 200
 
 if __name__ == '__main__':
-    # For local testing, run `python generate_pdf.py` first
-    # to create the PDF file before running this server.
     app.run(debug=True)
