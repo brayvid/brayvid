@@ -24,7 +24,6 @@
         gtag('js', new Date());
         gtag('config', 'G-TKVRPHRVEQ');
     </script>
-    <script src="https://www.google.com/recaptcha/api.js" async defer></script>
     <style>
         @font-face {
             font-family: 'Book Antiqua';
@@ -137,7 +136,7 @@
             to { opacity: 1; }
         }
 
-        /* Fully Transparent Container — Zero Grey Box */
+        /* Fully Transparent Container */
         #captcha-box {
             position: relative;
             background: transparent !important;
@@ -152,7 +151,7 @@
             justify-content: center;
         }
 
-        /* Clean Circular Close Button */
+        /* Circular Close Button */
         #captcha-modal-close {
             position: fixed;
             top: 22px;
@@ -293,15 +292,22 @@
 
     {% if not is_pdf_render %}
     <div id="download-button-container">
-        <button type="button" id="download-button" onclick="openCaptchaModal()">Download PDF</button>
+        <button 
+            type="button" 
+            id="download-button" 
+            onmouseenter="loadRecaptcha()" 
+            ontouchstart="loadRecaptcha()" 
+            onclick="openCaptchaModal()">
+            Download PDF
+        </button>
     </div>
 
-    <!-- Modal Overlay with Soft Blur -->
+    <!-- Modal Overlay -->
     <div id="captcha-modal-overlay" onclick="handleBackdropClick(event)">
         <!-- Top-Right Close Button -->
         <button type="button" id="captcha-modal-close" onclick="closeCaptchaModal()" aria-label="Close">&times;</button>
         
-        <!-- Transparent Content Wrapper (No background box) -->
+        <!-- Transparent Content Wrapper -->
         <div id="captcha-box">
             <p id="captcha-modal-title">Please verify to download CV</p>
             <form id="download-form" action="/download-pdf" method="POST">
@@ -377,6 +383,41 @@
 
 
     <script>
+        let recaptchaLoading = false;
+        let recaptchaLoaded = false;
+
+        // Lazy-loads Google reCAPTCHA only when hovered or clicked
+        function loadRecaptcha(callback) {
+            if (recaptchaLoaded) {
+                if (callback) callback();
+                return;
+            }
+            if (recaptchaLoading) {
+                // If already in-flight, wait for it
+                if (callback) {
+                    const checkInterval = setInterval(function() {
+                        if (typeof grecaptcha !== 'undefined') {
+                            clearInterval(checkInterval);
+                            callback();
+                        }
+                    }, 50);
+                }
+                return;
+            }
+
+            recaptchaLoading = true;
+            const script = document.createElement('script');
+            script.src = 'https://www.google.com/recaptcha/api.js';
+            script.async = true;
+            script.defer = true;
+            script.onload = function() {
+                recaptchaLoaded = true;
+                recaptchaLoading = false;
+                if (callback) callback();
+            };
+            document.head.appendChild(script);
+        }
+
         function openCaptchaModal() {
             const modal = document.getElementById('captcha-modal-overlay');
             const errorEl = document.getElementById('captcha-inline-error');
@@ -389,10 +430,22 @@
                 modal.style.display = 'flex';
             }
 
-            // Check if ad-blocker prevented Google reCAPTCHA from loading
-            if (typeof grecaptcha === 'undefined' && errorEl) {
-                errorEl.style.display = 'block';
-            }
+            // Ensure reCAPTCHA script is loaded
+            loadRecaptcha(function() {
+                // If grecaptcha loaded but box isn't rendered, render it
+                if (typeof grecaptcha !== 'undefined') {
+                    try {
+                        grecaptcha.reset();
+                    } catch (e) {}
+                }
+            });
+
+            // Fallback timeout: only show error if it still hasn't loaded after 4 seconds
+            setTimeout(function() {
+                if (typeof grecaptcha === 'undefined' && errorEl) {
+                    errorEl.style.display = 'block';
+                }
+            }, 4000);
         }
 
         function closeCaptchaModal() {
@@ -401,7 +454,6 @@
                 modal.style.display = 'none';
             }
 
-            // Destroys Google's floating puzzle iframe immediately
             if (typeof grecaptcha !== 'undefined') {
                 try {
                     grecaptcha.reset();
@@ -464,6 +516,16 @@
 
         window.addEventListener('load', initializeLayout);
         window.addEventListener('resize', scaleResumeForMobile);
+        
+        // Close modal with the ESC key
+        window.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape' || e.key === 'Esc') {
+                const modal = document.getElementById('captcha-modal-overlay');
+                if (modal && modal.style.display === 'flex') {
+                    closeCaptchaModal();
+                }
+            }
+        });
     </script>
 </body>
 </html>
