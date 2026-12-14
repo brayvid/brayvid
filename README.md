@@ -34,7 +34,7 @@ VS Code, XCode, Jupyter, Colab, Swift, Docker, Git, Shell, Railway, Netlify, Str
 
 | Project | Description | Technologies |
 |---|---|---|
-| **[progress-health](https://github.com/brayvid/progress-health)** | Discover hidden connections in your Apple Health data. | Apple HealthKit, Swift, iOS, health, statistics |
+| **[progress-health](https://blakerayvid.com/2026/10/16/progress-health/)** | Discover hidden connections in your Apple Health data. | Apple HealthKit, Swift, iOS, health, statistics |
 | **[based-news](https://github.com/brayvid/based-news)** | Curates news headlines according to your preferences with Google Gemini. | Flask, Gemini API, PosgreSQL, NLTK, RSS |
 | **[stock-returns](https://github.com/brayvid/stock-returns)** | Compare performance of stocks and portfolios against a benchmark. | Flask, Yahoo Finance API, Pandas, Matplotlib, Pillow |
 | **[trading-algorithm](https://github.com/brayvid/trading-algorithm)** | Rules-based trading algorithm for SPY and TQQQ. | Python, QuantConnect, finance |
